@@ -1,0 +1,67 @@
+### VS Code "REST Client" extension-оор ажиллуулна (Send Request)
+@host = http://localhost:3000
+
+### 1. Register
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "name": "Test User", "email": "test@example.com", "password": "UserPass123!", "confirmPassword": "UserPass123!" }
+
+### 2. Давхардсан email -> 409 (дээрх хүсэлтийг дахин илгээ)
+
+### 3. Login (USER)
+# @name login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "user1@example.com", "password": "UserPass123!" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### 4. Token-гүй -> 401
+GET {{host}}/tasks
+
+### 5. Task жагсаалт + filter + pagination
+GET {{host}}/tasks?status=TODO&priority=HIGH&sortBy=dueDate&order=asc&page=1&limit=5
+Authorization: Bearer {{token}}
+
+### 6. Dashboard статистик
+GET {{host}}/tasks/stats
+Authorization: Bearer {{token}}
+
+### 7. Task үүсгэх (createdBy = JWT)
+POST {{host}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Login page хөгжүүлэх", "priority": "HIGH", "assignedTo": 2 }
+
+### 8. USER өөр хүний task устгах -> 403 (id 1 нь ADMIN-ы үүсгэсэн)
+DELETE {{host}}/tasks/1
+Authorization: Bearer {{token}}
+
+### 9. USER -> /users -> 403
+GET {{host}}/users
+Authorization: Bearer {{token}}
+
+### 10. ADMIN login
+# @name adminLogin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "Admin123!" }
+
+###
+@adminToken = {{adminLogin.response.body.accessToken}}
+
+### 11. ADMIN: бүх хэрэглэгч
+GET {{host}}/users
+Authorization: Bearer {{adminToken}}
+
+### 12. ADMIN: эрх өөрчлөх
+PATCH {{host}}/users/3/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "ADMIN" }
