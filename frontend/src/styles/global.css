@@ -395,3 +395,10 @@ a:hover {
     transform: rotate(360deg);
   }
 }
+.badge,
+.pill {
+  white-space: nowrap;
+}
+.table td {
+  white-space: nowrap;
+}
