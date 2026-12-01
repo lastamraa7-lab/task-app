@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { tasksApi, usersApi } from "../api";
 import ConfirmDialog from "../components/ConfirmDialog";
+import FilterDrawer, { type FilterValues } from "../components/FilterDrawer";
 import Pagination from "../components/Pagination";
 import Spinner from "../components/Spinner";
 import TaskTable from "../components/TaskTable";
 import { useToast } from "../context/toast-context";
 import {
-  errorMessage, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, STATUSES,
+  DEFAULT_SORT, errorMessage, PRIORITY_LABEL, SORT_OPTIONS, STATUS_LABEL,
 } from "../lib/format";
 import type { Assignee, Paged, Task } from "../types";
 
@@ -33,6 +34,21 @@ export default function TaskList() {
   const [reload, setReload] = useState(0);
   const [toDelete, setToDelete] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+
+  // Идэвхтэй шүүлтүүрүүд (товчны тоо болон chip-д)
+  const sortValue = `${sortBy}:${order}`;
+  const chips: { key: string; label: string; clear: Record<string, string> }[] = [];
+  if (status) chips.push({ key: "status", label: `Төлөв: ${STATUS_LABEL[status as keyof typeof STATUS_LABEL] ?? status}`, clear: { status: "" } });
+  if (priority) chips.push({ key: "priority", label: `Priority: ${PRIORITY_LABEL[priority as keyof typeof PRIORITY_LABEL] ?? priority}`, clear: { priority: "" } });
+  if (assignedTo) chips.push({ key: "assignedTo", label: `Хариуцагч: ${assignees.find((u) => String(u.id) === assignedTo)?.name ?? `#${assignedTo}`}`, clear: { assignedTo: "" } });
+  if (sortValue !== DEFAULT_SORT) chips.push({ key: "sort", label: `Эрэмбэ: ${SORT_OPTIONS.find((o) => o.value === sortValue)?.label ?? sortValue}`, clear: { sortBy: "", order: "" } });
+
+  const applyFilters = (v: FilterValues) => {
+    const [s, o] = v.sort.split(":");
+    update({ status: v.status, priority: v.priority, assignedTo: v.assignedTo, sortBy: s, order: o });
+    setFilterOpen(false);
+  };
 
   const update = (changes: Record<string, string>, resetPage = true) => {
     const next = new URLSearchParams(params);
@@ -107,36 +123,28 @@ export default function TaskList() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
-        <select value={status} onChange={(e) => update({ status: e.target.value })}>
-          <option value="">Бүх төлөв</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-          ))}
-        </select>
-        <select value={priority} onChange={(e) => update({ priority: e.target.value })}>
-          <option value="">Бүх priority</option>
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
-          ))}
-        </select>
-        <select value={assignedTo} onChange={(e) => update({ assignedTo: e.target.value })}>
-          <option value="">Бүх хариуцагч</option>
-          {assignees.map((u) => (
-            <option key={u.id} value={u.id}>{u.name}</option>
-          ))}
-        </select>
-        <select value={`${sortBy}:${order}`} onChange={(e) => {
-          const [s, o] = e.target.value.split(":");
-          update({ sortBy: s, order: o });
-        }}>
-          <option value="createdAt:desc">Үүсгэсэн огноо ↓</option>
-          <option value="createdAt:asc">Үүсгэсэн огноо ↑</option>
-          <option value="dueDate:asc">Хугацаа ↑</option>
-          <option value="dueDate:desc">Хугацаа ↓</option>
-          <option value="priority:desc">Priority ↓</option>
-          <option value="title:asc">Нэр А-Я</option>
-        </select>
+        <button type="button" className="btn-outline" onClick={() => setFilterOpen(true)}>
+          ⚲ Шүүлтүүр{chips.length > 0 ? ` (${chips.length})` : ""}
+        </button>
       </div>
+
+      {chips.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {chips.map((c) => (
+            <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700">
+              {c.label}
+              <button type="button" aria-label="Устгах" className="ml-1 font-bold" onClick={() => update(c.clear)}>×</button>
+            </span>
+          ))}
+          <button
+            type="button"
+            className="text-sm text-gray-500 underline"
+            onClick={() => update({ status: "", priority: "", assignedTo: "", sortBy: "", order: "" })}
+          >
+            Бүгдийг цэвэрлэх
+          </button>
+        </div>
+      )}
 
       {error && <div className="alert-error">{error}</div>}
       {loading && !data ? <Spinner /> : null}
@@ -151,6 +159,14 @@ export default function TaskList() {
           />
         </div>
       )}
+
+      <FilterDrawer
+        open={filterOpen}
+        values={{ status, priority, assignedTo, sort: sortValue }}
+        assignees={assignees}
+        onApply={applyFilters}
+        onClose={() => setFilterOpen(false)}
+      />
 
       <ConfirmDialog
         open={!!toDelete}
